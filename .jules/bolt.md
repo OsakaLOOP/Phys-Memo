@@ -16,3 +16,6 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+## 2026-04-12 - [Replace O(N²) nested array search and avoid N+1 UI blocking]
+**Learning:** Found an O(N²) anti-pattern in `src/App.tsx` topic renaming handler where `.find()` was called repeatedly inside `.map()` over the global nodes array, alongside a sequential `for...of` loop executing `await dbHelper.put()` for each updated child. This blocked the main thread and created excessive database queries.
+**Action:** Replaced the nested `.find()` with a single O(N) mapping pass that pushes matching children to a temporary array, and batched all subsequent database writes concurrently using `Promise.all()`.

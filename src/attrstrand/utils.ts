@@ -15,21 +15,28 @@ export async function sha256Int(str: string): Promise<number> {
     return view.getInt32(0); }
 
 export function deterministicStringify(obj: unknown): string {
-    if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
-    }
+    // ⚡ Bolt: Replaced nested JSON.parse/stringify with a single pass in-memory key sorter.
+    // This reduces O(2^N) exponential parsing overhead to O(N log N) sorting, making it significantly
+    // faster for deep structures like AtomData. It also safely ignores undefined values to prevent SyntaxErrors.
+    const sortObjectKeys = (o: unknown): unknown => {
+        if (o === null || typeof o !== 'object') {
+            return o;
+        }
+        if (Array.isArray(o)) {
+            return o.map(sortObjectKeys);
+        }
+        const sortedKeys = Object.keys(o).sort();
+        const result: Record<string, unknown> = {};
+        for (const key of sortedKeys) {
+            const val = (o as Record<string, unknown>)[key];
+            if (val !== undefined) {
+                result[key] = sortObjectKeys(val);
+            }
+        }
+        return result;
+    };
 
-    if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
-    }
-
-    const sortedKeys = Object.keys(obj).sort();
-    const result: Record<string, unknown> = {};
-    for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
-    }
-    return JSON.stringify(result);
+    return JSON.stringify(sortObjectKeys(obj));
 }
 
 

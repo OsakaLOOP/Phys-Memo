@@ -1638,19 +1638,27 @@ const PhysMemosApp: FC = () => {
                               // Optimistic update for UI
                               const updatedNode = { ...activeNode, title: newTitle, topic: newTitle };
 
+                              // ⚡ Bolt: Optimize topic rename operations
+                              // Replaced O(N^2) nested array search with O(N) Map lookup for children updates
+                              // Replaced sequential database writes with parallel Promise.all to prevent UI blocking
                               // Propagate to children
                               const children = nodes.filter(n => n.topic === oldTitle && n.id !== activeNode.id);
                               const updatedChildren = children.map(c => ({ ...c, topic: newTitle }));
 
+                              const updatedChildrenMap = new Map(updatedChildren.map(c => [c.id, c]));
+
                               const newNodes = nodes.map(n => {
                                 if (n.id === activeNode.id) return updatedNode;
-                                const child = updatedChildren.find(c => c.id === n.id);
-                                return child || n;
+                                return updatedChildrenMap.get(n.id) || n;
                               });
 
                               setNodes(newNodes);
-                              await dbHelper.put(updatedNode);
-                              for (const child of updatedChildren) await dbHelper.put(child);
+
+                              const dbPromises = [dbHelper.put(updatedNode)];
+                              for (const child of updatedChildren) {
+                                dbPromises.push(dbHelper.put(child));
+                              }
+                              await Promise.all(dbPromises);
                             }}
                             className="text-3xl font-bold text-slate-800 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-indigo-500 focus:outline-none w-full transition-colors"
                             placeholder="Topic Name..."

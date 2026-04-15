@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-18 - [Optimize Nested Array Find and Sequential DB Ops]
+**Learning:** Found a common React pattern where state updates to an array of objects loop through the old state and look up the new state object using `.find(c => c.id === n.id)` inside a `.map()`. This is an $O(N^2)$ operation that doesn't scale well. Additionally, writing multiple items sequentially to IndexedDB via a `for` loop awaiting each `put` call blocked the React UI thread significantly.
+**Action:** Replace nested array `.find()` in map loops with $O(N)$ hash lookups by pre-computing a Map (`new Map(updates.map(c => [c.id, c]))`). Replace sequential database updates in a `for` loop with batched concurrent updates using `Promise.all()` to drastically reduce I/O bottleneck time.

@@ -1642,15 +1642,23 @@ const PhysMemosApp: FC = () => {
                               const children = nodes.filter(n => n.topic === oldTitle && n.id !== activeNode.id);
                               const updatedChildren = children.map(c => ({ ...c, topic: newTitle }));
 
+                              // ⚡ Bolt: Replace O(N^2) nested search with O(N) Map lookup
+                              // Reduces time complexity from O(Nodes * Children) to O(Nodes) when mapping children
+                              const updatedChildrenMap = new Map(updatedChildren.map(c => [c.id, c]));
                               const newNodes = nodes.map(n => {
                                 if (n.id === activeNode.id) return updatedNode;
-                                const child = updatedChildren.find(c => c.id === n.id);
+                                const child = updatedChildrenMap.get(n.id);
                                 return child || n;
                               });
 
                               setNodes(newNodes);
-                              await dbHelper.put(updatedNode);
-                              for (const child of updatedChildren) await dbHelper.put(child);
+
+                              // ⚡ Bolt: Replace sequential DB writes with concurrent operations
+                              // Eliminates I/O bottleneck when renaming topics with many children
+                              await Promise.all([
+                                dbHelper.put(updatedNode),
+                                ...updatedChildren.map(child => dbHelper.put(child))
+                              ]);
                             }}
                             className="text-3xl font-bold text-slate-800 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-indigo-500 focus:outline-none w-full transition-colors"
                             placeholder="Topic Name..."

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Star, ArrowBigUp, ArrowBigDown, GitMerge, Trash2, MoreHorizontal, LucideBrushCleaning } from 'lucide-react';
+import { Star, ArrowBigUp, ArrowBigDown, GitMerge, MoreHorizontal, LucideBrushCleaning } from 'lucide-react';
 import { useWorkspaceStore } from '../../store/workspaceStore';
 import { core } from '../../attrstrand/core';
 import type { EditionFlagType } from '../../attrstrand/types';

@@ -14,22 +14,29 @@ export async function sha256Int(str: string): Promise<number> {
         const view = new DataView(hashBuffer);
     return view.getInt32(0); }
 
-export function deterministicStringify(obj: unknown): string {
+function sortObjectKeys(obj: unknown): unknown {
     if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
+        return obj;
     }
-
     if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
+        return obj.map(item => sortObjectKeys(item));
     }
-
     const sortedKeys = Object.keys(obj).sort();
     const result: Record<string, unknown> = {};
     for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
+        result[key] = sortObjectKeys((obj as Record<string, unknown>)[key]);
     }
-    return JSON.stringify(result);
+    return result;
+}
+
+export function deterministicStringify(obj: unknown): string {
+    const stringified = JSON.stringify(sortObjectKeys(obj));
+    // To maintain compatibility with JSON.stringify's behavior on undefined values,
+    // which returns undefined, we should return undefined as string if the result is literally undefined.
+    // However, the original code returned JSON.stringify(undefined) -> undefined.
+    // TypeScript expects string, so original returned `undefined` as any, or threw.
+    // We cast to string to maintain signature.
+    return stringified as string;
 }
 
 

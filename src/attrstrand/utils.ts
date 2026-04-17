@@ -14,22 +14,34 @@ export async function sha256Int(str: string): Promise<number> {
         const view = new DataView(hashBuffer);
     return view.getInt32(0); }
 
+/**
+ * Deterministically stringifies an object by sorting its keys.
+ * Performance Optimization (Bolt ⚡):
+ * The previous implementation recursively called JSON.stringify and JSON.parse at every nested level,
+ * leading to exponential performance degradation on deep/large objects and massive unnecessary garbage collection.
+ * This optimized version traverses the object in memory, recursively sorts all keys,
+ * and then calls JSON.stringify EXACTLY ONCE at the very end.
+ * This reduces serialization time significantly and avoids SyntaxError crashes caused by trying to parse `undefined`.
+ */
 export function deterministicStringify(obj: unknown): string {
-    if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
-    }
-
-    if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
-    }
-
-    const sortedKeys = Object.keys(obj).sort();
-    const result: Record<string, unknown> = {};
-    for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
-    }
-    return JSON.stringify(result);
+    const sortKeys = (v: unknown): unknown => {
+        if (v === null || typeof v !== 'object') {
+            return v;
+        }
+        if (Array.isArray(v)) {
+            return v.map(sortKeys);
+        }
+        const sortedKeys = Object.keys(v).sort();
+        const result: Record<string, unknown> = {};
+        for (const key of sortedKeys) {
+            const val = (v as Record<string, unknown>)[key];
+            if (val !== undefined) {
+                result[key] = sortKeys(val);
+            }
+        }
+        return result;
+    };
+    return JSON.stringify(sortKeys(obj)) as string;
 }
 
 

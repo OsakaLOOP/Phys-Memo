@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-24 - [Avoid O(N) full table scans in IndexedDB by using secondary indices]
+**Learning:** In the IndexedDB frontend storage (`src/attrstrand/storage.ts`), generic queries (like `queryAtoms`) were falling back to full table scans (`getAllAtoms()`) before applying in-memory filters. This N+1 scaling bottleneck can be eliminated by utilizing `getAllFromIndex` on available secondary indices (like `contentHash` or `field`) first, reducing the initial dataset size from O(N) to O(K) before filtering.
+**Action:** When creating utility functions to query IndexedDB, always check for the presence of filter properties that align with established object store indices (e.g., `db.createIndex`) and query those indices directly before fetching all records into memory.

@@ -15,21 +15,24 @@ export async function sha256Int(str: string): Promise<number> {
     return view.getInt32(0); }
 
 export function deterministicStringify(obj: unknown): string {
-    if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
+    function sortObjectKeys(o: unknown): unknown {
+        if (o === null || typeof o !== 'object') return o;
+        if (Array.isArray(o)) return o.map(sortObjectKeys);
+
+        const sortedKeys = Object.keys(o).sort();
+        const result: Record<string, unknown> = {};
+        for (const key of sortedKeys) {
+            const val = (o as Record<string, unknown>)[key];
+            if (val !== undefined) {
+                result[key] = sortObjectKeys(val);
+            }
+        }
+        return result;
     }
 
-    if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
-    }
-
-    const sortedKeys = Object.keys(obj).sort();
-    const result: Record<string, unknown> = {};
-    for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
-    }
-    return JSON.stringify(result);
+    // Sort object keys recursively in memory to prevent O(N^2) JSON parse/stringify overhead.
+    const val = JSON.stringify(sortObjectKeys(obj));
+    return val === undefined ? 'undefined' : val;
 }
 
 

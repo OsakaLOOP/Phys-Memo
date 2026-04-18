@@ -193,8 +193,21 @@ export class IndexedDBStorage implements IStorage {
         contentSimHash?: string;
         contains?: string;
     }): Promise<IContentAtom[]> {
-        const allAtoms = await this.getAllAtoms();
-        return allAtoms.filter(atom => {
+        // ⚡ Bolt Optimization: Use IndexedDB secondary indices (`contentHash` and `field`)
+        // to retrieve candidate atoms instead of performing an O(N) full table scan in memory via `getAllAtoms()`.
+        // Expected impact: Reduces database retrieval times from O(N) to O(1) or O(log N).
+        let candidateAtoms: IContentAtom[];
+        if (filter.contentHash) {
+            const db = await this.getDB();
+            candidateAtoms = await db.getAllFromIndex('attr_atoms', 'contentHash', filter.contentHash);
+        } else if (filter.field) {
+            const db = await this.getDB();
+            candidateAtoms = await db.getAllFromIndex('attr_atoms', 'field', filter.field);
+        } else {
+            candidateAtoms = await this.getAllAtoms();
+        }
+
+        return candidateAtoms.filter(atom => {
             if (filter.field && atom.field !== filter.field) return false;
             if (filter.type && atom.type !== filter.type) return false;
             if (filter.creatorId && atom.creatorId !== filter.creatorId) return false;

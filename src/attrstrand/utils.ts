@@ -14,22 +14,31 @@ export async function sha256Int(str: string): Promise<number> {
         const view = new DataView(hashBuffer);
     return view.getInt32(0); }
 
-export function deterministicStringify(obj: unknown): string {
+// Recursively sorts object keys in memory to prepare for deterministic stringification
+function sortObjectKeys(obj: unknown): unknown {
     if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
+        return obj;
     }
-
     if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
+        return obj.map(sortObjectKeys);
     }
-
     const sortedKeys = Object.keys(obj).sort();
     const result: Record<string, unknown> = {};
     for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
+        const val = (obj as Record<string, unknown>)[key];
+        if (val !== undefined) {
+            result[key] = sortObjectKeys(val);
+        }
     }
-    return JSON.stringify(result);
+    return result;
+}
+
+// ⚡ Bolt Performance Optimization:
+// Previously, deterministic stringification parsed and stringified objects at every recursive level,
+// causing O(N^2) string manipulations and potential SyntaxErrors with `undefined`.
+// This optimized version sorts all keys in memory first, then serializes exactly once.
+export function deterministicStringify(obj: unknown): string {
+    return JSON.stringify(sortObjectKeys(obj)) as string;
 }
 
 

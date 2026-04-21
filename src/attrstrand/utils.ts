@@ -14,22 +14,30 @@ export async function sha256Int(str: string): Promise<number> {
         const view = new DataView(hashBuffer);
     return view.getInt32(0); }
 
+// Optimization: Replaced O(N^2) recursive JSON.parse/stringify with a single-pass in-memory
+// tree sorting followed by a single JSON.stringify call. Reduces execution time significantly.
 export function deterministicStringify(obj: unknown): string {
-    if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
-    }
+    const sortObject = (val: unknown): unknown => {
+        if (val === null || typeof val !== 'object') {
+            return val;
+        }
 
-    if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
-    }
+        if (Array.isArray(val)) {
+            return val.map(item => sortObject(item));
+        }
 
-    const sortedKeys = Object.keys(obj).sort();
-    const result: Record<string, unknown> = {};
-    for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
-    }
-    return JSON.stringify(result);
+        const sortedKeys = Object.keys(val).sort();
+        const result: Record<string, unknown> = {};
+        for (const key of sortedKeys) {
+            const sortedVal = sortObject((val as Record<string, unknown>)[key]);
+            if (sortedVal !== undefined) {
+                result[key] = sortedVal;
+            }
+        }
+        return result;
+    };
+
+    return JSON.stringify(sortObject(obj));
 }
 
 

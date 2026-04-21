@@ -656,8 +656,10 @@ const KnowledgeGraph: FC<KnowledgeGraphProps> = memo(({ nodes, disciplinesMap, o
           .attr("stroke-width", 3);
       });
 
+    let tickCount = 0;
     // Update positions on tick
     simulation.on("tick", () => {
+      tickCount++;
       link
         .attr("x1", (d: D3Link) => (d.source as D3Node).x || 0)
         .attr("y1", (d: D3Link) => (d.source as D3Node).y || 0)
@@ -676,13 +678,18 @@ const KnowledgeGraph: FC<KnowledgeGraphProps> = memo(({ nodes, disciplinesMap, o
         const disciplineNodes = disciplineGroups[discipline];
         if (disciplineNodes.length === 0) return;
 
-        // 生成新的贝塞尔曲线路径
-        const pathData = generateBezierPath(disciplineNodes, 60);
-        if (pathData) {
-          disciplinePaths[discipline].attr("d", pathData);
+        // ⚡ Bolt: Throttle expensive O(N log N) geometric calculations to run only every 3rd tick.
+        // This significantly reduces main thread blocking while preserving smooth visual physics.
+        if (tickCount % 3 === 0) {
+          // 生成新的贝塞尔曲线路径
+          const pathData = generateBezierPath(disciplineNodes, 60);
+          if (pathData) {
+            disciplinePaths[discipline].attr("d", pathData);
+          }
+        }
 
-          // 计算标签位置（物理模拟）
-          const validNodes = disciplineNodes.filter(n => n.x !== undefined && n.y !== undefined);
+        // 计算标签位置（物理模拟） - Runs every tick for smooth label physics
+        const validNodes = disciplineNodes.filter(n => n.x !== undefined && n.y !== undefined);
           if (validNodes.length > 0) {
             const centerX = validNodes.reduce((sum, n) => sum + n.x!, 0) / validNodes.length;
             const centerY = validNodes.reduce((sum, n) => sum + n.y!, 0) / validNodes.length;
@@ -719,7 +726,6 @@ const KnowledgeGraph: FC<KnowledgeGraphProps> = memo(({ nodes, disciplinesMap, o
                 .attr("y", label.y + 5);
             }
           }
-        }
       });
     });
 

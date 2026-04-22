@@ -15,21 +15,27 @@ export async function sha256Int(str: string): Promise<number> {
     return view.getInt32(0); }
 
 export function deterministicStringify(obj: unknown): string {
-    if (obj === null || typeof obj !== 'object') {
-        return JSON.stringify(obj);
-    }
-
-    if (Array.isArray(obj)) {
-        const arr = obj.map(item => JSON.parse(deterministicStringify(item)));
-        return JSON.stringify(arr);
-    }
-
-    const sortedKeys = Object.keys(obj).sort();
-    const result: Record<string, unknown> = {};
-    for (const key of sortedKeys) {
-        result[key] = JSON.parse(deterministicStringify((obj as Record<string, unknown>)[key]));
-    }
-    return JSON.stringify(result);
+    // ⚡ Bolt: Optimize recursive object sorting
+    // Replaced multiple JSON.parse/stringify calls per level with a single memory-based sort
+    // Improves perf for deep objects and avoids SyntaxError on undefined properties
+    const sortKeys = (v: unknown): unknown => {
+        if (v === null || typeof v !== 'object') {
+            return v;
+        }
+        if (Array.isArray(v)) {
+            return v.map(sortKeys);
+        }
+        const sortedKeys = Object.keys(v).sort();
+        const result: Record<string, unknown> = {};
+        for (const key of sortedKeys) {
+            const val = (v as Record<string, unknown>)[key];
+            if (val !== undefined) {
+                result[key] = sortKeys(val);
+            }
+        }
+        return result;
+    };
+    return JSON.stringify(sortKeys(obj));
 }
 
 

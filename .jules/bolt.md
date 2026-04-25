@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-20 - [Batch IndexedDB Writes in React Component]
+**Learning:** Found sequential `await dbHelper.put()` calls inside a `for...of` loop in `src/App.tsx`. Awaiting individual IndexedDB `put` operations sequentially is a performance anti-pattern because it creates and commits a new database transaction for each item, leading to significant disk I/O and main thread overhead.
+**Action:** Implemented a `putMany` function in the IndexedDB helper to batch multiple `put` operations into a single `readwrite` transaction, reducing overhead and improving performance. Also ensure to revert package.json modifications caused by `pnpm install` if no new dependencies were explicitly required.

@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-20 - [Replace O(N²) array lookups with O(N) Maps in React Render Logic]
+**Learning:** Found an $O(N^2)$ algorithm in `src/App.tsx` during topic renaming, where a `.map()` looped over a potentially large `nodes` array and called `Array.prototype.find()` internally for every element. Additionally, it executed sequential `await dbHelper.put()` operations inside a `for` loop, causing major I/O bottlenecks.
+**Action:** Replaced the internal `.find()` loop with a JavaScript `Map` initialized beforehand for $O(1)$ lookups, reducing the map/update logic to $O(N)$. Furthermore, implemented a new `putMany` function in the IndexedDB wrapper to batch multiple writes within a single `'readwrite'` transaction to eliminate sequential I/O overhead.

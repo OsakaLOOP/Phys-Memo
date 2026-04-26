@@ -193,8 +193,17 @@ export class IndexedDBStorage implements IStorage {
         contentSimHash?: string;
         contains?: string;
     }): Promise<IContentAtom[]> {
-        const allAtoms = await this.getAllAtoms();
-        return allAtoms.filter(atom => {
+        // ⚡ Bolt: Prevent O(N) full table scans by leveraging secondary indexes when available
+        let candidates: IContentAtom[];
+        if (filter.contentHash) {
+            candidates = await this.findAtomsByContentHash(filter.contentHash);
+        } else if (filter.field) {
+            candidates = await this.findAtomsByField(filter.field);
+        } else {
+            candidates = await this.getAllAtoms();
+        }
+
+        return candidates.filter(atom => {
             if (filter.field && atom.field !== filter.field) return false;
             if (filter.type && atom.type !== filter.type) return false;
             if (filter.creatorId && atom.creatorId !== filter.creatorId) return false;

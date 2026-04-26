@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2026-04-26 - [Optimize queryAtoms search space with DB indices]
+**Learning:** Found `queryAtoms` performing full table scans (`await this.getAllAtoms()`) before applying filters in memory. When retrieving atoms by `contentHash` or `field`, this is extremely inefficient. IndexedDB supports secondary indices (`getAllFromIndex`) which drastically reduce the search space to O(K) instead of O(N).
+**Action:** Update query functions to prioritize retrieving `baseAtoms` via existing secondary DB index methods like `findAtomsByContentHash` or `findAtomsByField` when those parameters are present in the filter object, before falling back to full table scans.

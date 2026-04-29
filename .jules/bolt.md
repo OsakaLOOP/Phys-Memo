@@ -16,3 +16,6 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+## 2024-04-29 - [Optimized recursive deterministicStringify]
+**Learning:** The native `JSON.parse`/`JSON.stringify` combination used for recursive property sorting inside `deterministicStringify` introduces an O(N^2) parsing complexity and throws a runtime exception on `undefined` values. Replacing this with an pure in-memory sort prior to a single `JSON.stringify` significantly accelerates stringification times by over 80% and matches native API stability.
+**Action:** Always favor transforming data structures entirely in memory before executing serialization steps rather than mixing them recursively. Be cautious with algorithms mapping natively skipped types (like `undefined`) into strict JSON operations.

@@ -16,3 +16,6 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+## 2026-04-29 - [Throttle D3.js geometric calculations]
+**Learning:** In D3 force-directed graphs (like `KnowledgeGraph`), running expensive (N \log N)$ geometric functions (e.g. `d3.polygonHull` or custom Bezier path generation) synchronously on every `tick` event (which fires ~60 times per second) drastically blocks the main thread and drops the overall UI framerate.
+**Action:** Throttle heavy, non-critical visual updates inside the `tick` loop using a simple counter (e.g., `if (tickCount % 3 === 0)`). This allows core physics (node x/y updates) to remain smooth at 60fps while background blobs update at a still-acceptable ~20fps.

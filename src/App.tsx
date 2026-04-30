@@ -132,6 +132,7 @@ interface IDBHelper {
   getAll: () => Promise<NodeData[]>;
   put: (item: NodeData) => Promise<IDBValidKey>;
   delete: (id: string) => Promise<void>;
+  putMany: (items: NodeData[]) => Promise<void>;
   getAllDisciplines: () => Promise<DisciplineData[]>;
   putDiscipline: (item: DisciplineData) => Promise<IDBValidKey>;
   deleteDiscipline: (name: string) => Promise<void>;
@@ -182,6 +183,21 @@ const dbHelper: IDBHelper = {
       const request = store.delete(id);
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);
+    });
+  },
+  putMany: async (items: NodeData[]) => {
+    const db = await dbHelper.open();
+    return new Promise((resolve, reject) => {
+      if (items.length === 0) return resolve();
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+
+      for (const item of items) {
+        store.put(item);
+      }
     });
   },
   getAllDisciplines: async () => {
@@ -1642,15 +1658,19 @@ const PhysMemosApp: FC = () => {
                               const children = nodes.filter(n => n.topic === oldTitle && n.id !== activeNode.id);
                               const updatedChildren = children.map(c => ({ ...c, topic: newTitle }));
 
+                              // ⚡ Bolt: Use Map for O(1) lookups instead of O(N) array search inside map
+                              const updatedChildrenMap = new Map(updatedChildren.map(c => [c.id, c]));
+
                               const newNodes = nodes.map(n => {
                                 if (n.id === activeNode.id) return updatedNode;
-                                const child = updatedChildren.find(c => c.id === n.id);
+                                const child = updatedChildrenMap.get(n.id);
                                 return child || n;
                               });
 
                               setNodes(newNodes);
-                              await dbHelper.put(updatedNode);
-                              for (const child of updatedChildren) await dbHelper.put(child);
+
+                              // ⚡ Bolt: Batch IndexedDB writes into a single transaction to eliminate N+1 query bottleneck
+                              await dbHelper.putMany([updatedNode, ...updatedChildren]);
                             }}
                             className="text-3xl font-bold text-slate-800 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-indigo-500 focus:outline-none w-full transition-colors"
                             placeholder="Topic Name..."

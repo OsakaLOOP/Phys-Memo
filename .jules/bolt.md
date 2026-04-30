@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2026-04-10 - [Optimize N+1 React Array Ops and IndexedDB writes]
+**Learning:** Found a major performance bottleneck during "rename topic" operations in `src/App.tsx`. The code used `O(N)` `.find()` calls nested inside an `O(N)` `.map()` array traversal (resulting in `O(N^2)`) to update child topic names. Furthermore, it performed a sequence of `await dbHelper.put()` operations in a loop, creating an `N+1` IndexedDB transaction bottleneck where `N` could be large, pausing the main thread and making the React UI feel unresponsive.
+**Action:** Replaced the `O(N^2)` `.find()` search inside `.map()` with an `O(N)` `Map` lookup. Grouped multiple IndexedDB `.put()` calls into a single new `IDBHelper.putMany()` method, performing a single IndexedDB `readwrite` transaction to eliminate overhead.

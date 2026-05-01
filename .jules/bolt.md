@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-01 - [Optimize Topic Rename State Updates and DB writes]
+**Learning:** Found an N+1 IndexedDB write pattern combined with an $O(N^2)$ array search when updating a topic and all its children in `src/App.tsx`. The code was calling `await dbHelper.put(child)` in a loop, opening N separate transactions, and using `.find()` inside `.map()` to update the React state array.
+**Action:** Introduced a `putMany` batch API using a single `readwrite` transaction to replace sequential await calls, and refactored the array state update to build a `Map` first for $O(1)$ lookups, bringing the operation down to $O(N)$.

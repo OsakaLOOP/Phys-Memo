@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-18 - [Optimize Topic Renaming with Batched IndexedDB Writes]
+**Learning:** Found sequential IndexedDB database writes using `for...of` containing `await dbHelper.put()` inside an `onChange` event in `src/App.tsx`. Updating a topic and its children this way creates an N+1 transaction bottleneck that can cause the UI to freeze when large topics are renamed. Also observed a nested $O(N^2)$ `.find()` lookup inside `.map()` when resolving child updates.
+**Action:** Replaced the $O(N^2)$ nested loop with an $O(N)$ `Map` lookup, and introduced `dbHelper.putMany()` using a single `readwrite` IndexedDB transaction to process all updates in one batch, preventing sequential I/O overhead.

@@ -131,6 +131,7 @@ interface IDBHelper {
   open: () => Promise<IDBDatabase>;
   getAll: () => Promise<NodeData[]>;
   put: (item: NodeData) => Promise<IDBValidKey>;
+  putMany: (items: NodeData[]) => Promise<void>;
   delete: (id: string) => Promise<void>;
   getAllDisciplines: () => Promise<DisciplineData[]>;
   putDiscipline: (item: DisciplineData) => Promise<IDBValidKey>;
@@ -172,6 +173,20 @@ const dbHelper: IDBHelper = {
       const request = store.put(item);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
+    });
+  },
+  putMany: async (items: NodeData[]) => {
+    const db = await dbHelper.open();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+
+      for (const item of items) {
+        store.put(item);
+      }
     });
   },
   delete: async (id: string) => {
@@ -1642,15 +1657,16 @@ const PhysMemosApp: FC = () => {
                               const children = nodes.filter(n => n.topic === oldTitle && n.id !== activeNode.id);
                               const updatedChildren = children.map(c => ({ ...c, topic: newTitle }));
 
+                              // ⚡ Bolt: Replace O(N^2) nested find with O(N) lookup map
+                              const childUpdateMap = new Map(updatedChildren.map(c => [c.id, c]));
                               const newNodes = nodes.map(n => {
                                 if (n.id === activeNode.id) return updatedNode;
-                                const child = updatedChildren.find(c => c.id === n.id);
-                                return child || n;
+                                return childUpdateMap.get(n.id) || n;
                               });
 
                               setNodes(newNodes);
-                              await dbHelper.put(updatedNode);
-                              for (const child of updatedChildren) await dbHelper.put(child);
+                              // ⚡ Bolt: Use batched putMany instead of sequential awaits in loop to fix N+1 query issue
+                              await dbHelper.putMany([updatedNode, ...updatedChildren]);
                             }}
                             className="text-3xl font-bold text-slate-800 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-indigo-500 focus:outline-none w-full transition-colors"
                             placeholder="Topic Name..."

@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-11-21 - [Avoid Sequential IndexedDB transactions inside loops & nested O(N^2) array finds]
+**Learning:** Found sequential `await dbHelper.put()` calls inside a `for...of` loop combined with an O(N^2) `.find()` nested in a `.map()` in `src/App.tsx` during node updates. These redundant IndexedDB transactions cause serious bottlenecks due to opening transaction overheads per loop iteration, compounded by CPU bottleneck of O(N^2) lookups.
+**Action:** Implemented a single `putMany` transaction method to batch database puts concurrently and utilized a `Map` structure for O(N) array lookups before performing mass node updates.

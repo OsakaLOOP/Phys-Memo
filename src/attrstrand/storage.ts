@@ -185,6 +185,7 @@ export class IndexedDBStorage implements IStorage {
         return db.getAllFromIndex('attr_atoms', 'field', field);
     }
 
+    // ⚡ Bolt: Use IndexedDB secondary indices to avoid O(N) full table scans
     async queryAtoms(filter: {
         field?: ContentAtomField;
         type?: ContentAtomType;
@@ -193,8 +194,19 @@ export class IndexedDBStorage implements IStorage {
         contentSimHash?: string;
         contains?: string;
     }): Promise<IContentAtom[]> {
-        const allAtoms = await this.getAllAtoms();
-        return allAtoms.filter(atom => {
+        let candidates: IContentAtom[];
+
+        // Use indexed queries if available to significantly reduce the candidate set
+        if (filter.contentHash) {
+            candidates = await this.findAtomsByContentHash(filter.contentHash);
+        } else if (filter.field) {
+            candidates = await this.findAtomsByField(filter.field);
+        } else {
+            candidates = await this.getAllAtoms();
+        }
+
+        // Apply the remaining filters in-memory on the reduced set
+        return candidates.filter(atom => {
             if (filter.field && atom.field !== filter.field) return false;
             if (filter.type && atom.type !== filter.type) return false;
             if (filter.creatorId && atom.creatorId !== filter.creatorId) return false;

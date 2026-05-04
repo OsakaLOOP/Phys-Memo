@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-19 - [Avoid O(N) full table scans in IndexedDB queries]
+**Learning:** Found that `storage.queryAtoms()` was executing `this.getAllAtoms()` which reads the entire `attr_atoms` object store into memory before filtering, resulting in an O(N) full table scan. In `src/attrstrand/core.ts`, `queryAtoms` was also running this O(N) filtering locally instead of passing to IDB.
+**Action:** Updated `storage.queryAtoms` to check for specific filters like `contentHash` or `field` first, and if present, delegate to `db.getAllFromIndex` (via `findAtomsByContentHash` or `findAtomsByField`) to perform an O(1) or O(log N) lookup. This significantly reduces the initial result set before applying remaining in-memory filters. Also updated `core.queryAtoms` to delegate directly to `storage.queryAtoms(options)`.

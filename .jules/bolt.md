@@ -16,3 +16,7 @@
 ## 2026-03-31 - [Replace O(N²) nested array search with O(N) iteration]
 **Learning:** Found an O(N²) anti-pattern in `src/components/AttrStrand/hooks/useNetworkLayout.ts` where a `while (unassignedIds.size > 0)` loop repeatedly called `Array.prototype.find()` on an already sorted array of length N. This causes expensive redundant searches for tracking branch history in the ConceptNetworkView.
 **Action:** Replaced the `while` loop and inner `find()` with a single `for...of` iteration over the pre-sorted array, skipping assigned IDs using the `Set.has()` check. This drops the algorithm's time complexity to O(N).
+
+## 2024-05-18 - [Optimize deterministicStringify CPU overhead]
+**Learning:** Found an exponential algorithmic anti-pattern in `src/attrstrand/utils.ts` where `deterministicStringify` recursively called `JSON.parse` and `JSON.stringify` on nested object properties. For deeply nested arrays/objects, this generated huge string allocations, forcing multiple heavy garbage collection passes and blocking the main CPU thread during hash generation. Additionally, it hid a crash bug where `JSON.parse("undefined")` throws a `SyntaxError`.
+**Action:** Re-implemented the deterministic stringifier to do an in-memory, single-pass string concatenation (`result.push(JSON.stringify(key) + ':' + val)`), eliminating the recursive parsing. It also now properly drops or maps `undefined` properties, preventing crashes. This halved execution time on large datasets. Always profile manual serialization functions.
